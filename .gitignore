@@ -1,0 +1,4 @@
+*.exe
+*.pem
+*.key
+__pycache__/
