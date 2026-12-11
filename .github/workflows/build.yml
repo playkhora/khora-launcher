@@ -1,0 +1,77 @@
+# Compiles KhoraLauncher.exe on GitHub's machines, signs a provenance attestation for it,
+# and, when a Release named after the version (v18, v19...) is published, attaches the exe and its SHA-256 to it.
+name: build
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    permissions:
+      contents: write        # attach the exe to the Release
+      id-token: write        # obtain the signing certificate of the attestation
+      attestations: write    # store the attestation
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary=:all: -r tools/requirements-build.txt
+
+      - name: Check the version written in the code
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          n=$(grep -oE 'const int VERSION = [0-9]+;' launcher/KhoraLauncher.cs | grep -oE '[0-9]+')
+          echo "VERSION in the code: $n"
+          grep -qF "AssemblyVersion(\"1.$n.0.0\")" launcher/KhoraLauncher.cs
+          grep -qF "AssemblyFileVersion(\"1.$n.0.0\")" launcher/KhoraLauncher.cs
+          grep -qF "version=\"1.$n.0.0\"" launcher/KhoraLauncher.manifest
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            echo "tag: $RELEASE_TAG"
+            test "v$n" = "$RELEASE_TAG"
+          fi
+
+      - name: Compile
+        run: python tools/build_exe.py --url https://play.playkhora.com/ --keys keys/public_keys.txt --icon launcher/icon.png --out KhoraLauncher.exe
+
+      - name: SHA-256
+        shell: bash
+        run: |
+          sha256sum KhoraLauncher.exe | tee KhoraLauncher.exe.sha256
+          echo "### KhoraLauncher.exe" >> "$GITHUB_STEP_SUMMARY"
+          echo "SHA-256: \`$(cut -c1-64 KhoraLauncher.exe.sha256)\`, $(stat -c %s KhoraLauncher.exe) bytes" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Provenance attestation
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: KhoraLauncher.exe
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: KhoraLauncher
+          path: |
+            KhoraLauncher.exe
+            KhoraLauncher.exe.sha256
+
+      - name: Attach to the Release
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$RELEASE_TAG" KhoraLauncher.exe KhoraLauncher.exe.sha256 --repo "$GITHUB_REPOSITORY"
