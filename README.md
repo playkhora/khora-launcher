@@ -18,6 +18,15 @@ Il télécharge aussi le film de fond de sa fenêtre, vérifié comme les autres
 
 Il ne lit ni mot de passe, ni jeton de connexion, ni données de navigateur. Il ne s'installe pas au démarrage de Windows et ne laisse rien tourner en arrière-plan. Le détail des dossiers qu'il écrit est sur [playkhora.com/securite](https://playkhora.com/securite/).
 
+## Version Microsoft Store
+
+Le même fichier `launcher/KhoraLauncher.cs` donne aussi la version publiée sur le Microsoft Store, compilée avec `/define:STORE` et empaquetée en MSIX. Les différences sont toutes dans les blocs `#if STORE` :
+- le dossier du jeu d'un nouveau joueur est `C:\Users\<nom>\Khora` (un dossier `%APPDATA%\khora` déjà présent est gardé) ;
+- elle ne se met jamais à jour elle-même : c'est le Store qui la met à jour ;
+- elle ne télécharge pas le launcher classique de Mojang : sans Minecraft, elle affiche un écran d'accueil avec un lien vers minecraft.net ;
+- un bouton « Retirer Khôra de ce PC » envoie le dossier du jeu à la Corbeille et retire l'installation « Khôra » du launcher officiel ;
+- une ligne en bas de la fenêtre rappelle que ce n'est pas un produit officiel, avec les liens du règlement et des conditions.
+
 ## Vérifier le fichier téléchargé
 
 À partir de la version 18, le `KhoraLauncher.exe` distribué est compilé par GitHub Actions à partir de ce dépôt ([`.github/workflows/build.yml`](.github/workflows/build.yml)). GitHub signe une attestation de provenance qui relie l'exe au commit exact dont il vient.
@@ -75,6 +84,15 @@ The launcher of [Khôra](https://playkhora.com), a Minecraft Java server on a cu
 It also downloads the background film of its window, checked like the other files against the signed list (since version 18). It then opens the Microsoft Store Minecraft launcher. If that does not start, or if you pick "classic" in the "Minecraft launcher" setting under the progress bar, it downloads Mojang's classic launcher from launcher.mojang.com and checks its Windows signature before running it. The choice is kept by the file `launcher-classique\utiliser.txt` in the game folder: deleting it, or clicking the setting again, goes back to the Store launcher.
 
 It does not read passwords, login tokens or browser data. It does not start with Windows and leaves nothing running in the background. The folders it writes are listed on [playkhora.com/securite](https://playkhora.com/securite/).
+
+## Microsoft Store version
+
+The same `launcher/KhoraLauncher.cs` also gives the version published on the Microsoft Store, compiled with `/define:STORE` and packaged as MSIX. All the differences are in the `#if STORE` blocks:
+- a new player's game folder is `C:\Users\<name>\Khora` (an existing `%APPDATA%\khora` folder is kept);
+- it never updates itself: the Store updates it;
+- it does not download Mojang's classic launcher: without Minecraft, it shows a welcome screen with a link to minecraft.net;
+- a "Remove Khôra from this PC" button sends the game folder to the Recycle Bin and removes the "Khôra" installation from the official launcher;
+- a line at the bottom of the window says it is not an official product, with links to the rules and terms.
 
 ## Checking the downloaded file
 
