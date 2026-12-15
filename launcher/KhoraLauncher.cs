@@ -64,6 +64,9 @@ namespace Khora
                 using (Bitmap picture = new Bitmap(form.ClientSize.Width, form.ClientSize.Height))
                 {
                     form.CreateControl();
+#if STORE
+                    if (mode.Length == 2 && mode[0] == 'b') { GameDir = @"C:\Users\Joueur\Khora"; form.BoxForShot(mode[1] - '0'); }
+#endif
 #if ESSAI
                     if (Env("KHORA_ESSAI_STATUS", "") != "") form.StatusForTest(Tr.Key(Env("KHORA_ESSAI_STATUS", "")));
                     if (Env("KHORA_ESSAI_CLICK", "") != "")
@@ -90,6 +93,20 @@ namespace Khora
             McDir = Env("KHORA_MC_DIR", Path.Combine(appData, ".minecraft"));
             // (Essais : KHORA_GAME_DIR donne le dossier du jeu, sauf si KHORA_APPDATA est donnée.)
             GameDir = Env("KHORA_APPDATA", "") != "" ? Path.Combine(appData, "khora") : Env("KHORA_GAME_DIR", Path.Combine(appData, "khora"));
+#if STORE
+            // Variante du Microsoft Store (paquet MSIX). Windows redirige vers un dossier privé du paquet tout dossier
+            // NEUF créé dans AppData : le jeu, lancé hors du paquet, n'y verrait ni les mods ni la planète (essai du
+            // 2026-12-12). Le dossier du jeu d'un nouveau joueur est donc dans son profil, hors d'AppData. Un joueur qui a
+            // déjà le dossier %APPDATA%\khora (installé par le launcher classique) le garde : un dossier qui existe déjà
+            // sur le vrai disque n'est pas redirigé.
+            // (Essais : KHORA_PROFIL remplace le dossier du profil ; KHORA_GAME_DIR, donnée seule, prime toujours.)
+            if (Env("KHORA_APPDATA", "") != "" || Env("KHORA_GAME_DIR", "") == "")
+            {
+                string before = Path.Combine(appData, "khora");
+                bool had = File.Exists(Path.Combine(before, "manifest.signed")) || Directory.Exists(Path.Combine(before, "mods"));
+                GameDir = had ? before : Path.Combine(Env("KHORA_PROFIL", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)), "Khora");
+            }
+#endif
             // (Version 17 : l'adresse des mises à jour est celle inscrite dans le programme, rien d'autre : aucun fichier
             // posé à côté du programme n'est lu, et la variable KHORA_PACK_URL ne l'est que par la version d'essai, qui
             // n'est jamais donnée aux joueurs.)
@@ -106,6 +123,9 @@ namespace Khora
                 try { log = new StreamWriter(Path.Combine(GameDir, "launcher-suite.log"), false, Encoding.UTF8); log.AutoFlush = true; }
                 catch (Exception) { }
             }
+#if STORE
+            Log("Variante Microsoft Store.");
+#endif
             Log("Khôra launcher " + VERSION + " ; mises à jour : " + BaseUrl + " ; jeu : " + GameDir + " ; launcher officiel : " + McDir);
             // (The program this one has just replaced, put aside under ".old". It may still be closing, and Windows then
             // refuses to delete it: tried again for ten seconds, beside the rest of the work.)
@@ -163,6 +183,15 @@ namespace Khora
             string v = Environment.GetEnvironmentVariable(name);
             return string.IsNullOrEmpty(v) ? otherwise : v;
         }
+
+#if STORE
+        public static void CloseLog()
+        {
+            try { if (log != null) log.Close(); }
+            catch (Exception) { }
+            log = null;
+        }
+#endif
 
         public static void Log(string line)
         {
@@ -275,6 +304,28 @@ namespace Khora
                 "Launcher Minecraft dari Microsoft Store saat ini tidak bisa berjalan di PC ini (kesalahan Windows 0x800705b4).\n\nKarena itu Khôra membuka launcher Minecraft klasik dari Mojang, sekarang dan seterusnya.\n\nPertama kali: masuk dengan akun Microsoft kamu, lalu pilih “Khôra” dan Main." } },
             { "mc_store", new string[] { "Launcher Minecraft : Microsoft Store (cliquer pour changer)", "Minecraft Launcher: Microsoft Store (click to change)", "Launcher de Minecraft: Microsoft Store (clic para cambiar)", "Minecraft Launcher: Microsoft Store (zum Ändern klicken)", "Launcher do Minecraft: Microsoft Store (clique para mudar)", "Лаунчер Minecraft: Microsoft Store (нажми, чтобы сменить)", "Minecraft 启动器：Microsoft Store（点击切换）", "Minecraft लॉन्चर: Microsoft Store (बदलने के लिए क्लिक करो)", "مشغّل Minecraft: متجر Microsoft (انقر للتغيير)", "Launcher Minecraft: Microsoft Store (klik untuk mengganti)" } },
             { "mc_classic", new string[] { "Launcher Minecraft : classique (cliquer pour changer)", "Minecraft Launcher: classic (click to change)", "Launcher de Minecraft: clásico (clic para cambiar)", "Minecraft Launcher: klassisch (zum Ändern klicken)", "Launcher do Minecraft: clássico (clique para mudar)", "Лаунчер Minecraft: классический (нажми, чтобы сменить)", "Minecraft 启动器：经典版（点击切换）", "Minecraft लॉन्चर: क्लासिक (बदलने के लिए क्लिक करो)", "مشغّل Minecraft: الكلاسيكي (انقر للتغيير)", "Launcher Minecraft: klasik (klik untuk mengganti)" } },
+#if STORE
+            // (Variante du Microsoft Store, 2026-12-15 : accueil sans Minecraft, retrait de Khôra.)
+            { "w_title", new string[] { "Bienvenue sur Khôra", "Welcome to Khôra", "Bienvenido a Khôra", "Willkommen bei Khôra", "Boas-vindas ao Khôra", "Добро пожаловать в Khôra", "欢迎来到 Khôra", "Khôra में स्वागत है", "أهلًا بك في Khôra", "Selamat datang di Khôra" } },
+            { "w_text", new string[] { "Khôra est un serveur Minecraft: Java Edition sur une planète cube. Cette application y prépare ton jeu.\n\nMinecraft n'a pas encore été trouvé sur ce PC. Installe Minecraft: Java Edition, ouvre son launcher une fois, puis clique sur Réessayer.", "Khôra is a Minecraft: Java Edition server on a cube-shaped planet. This app gets your game ready for it.\n\nMinecraft was not found on this PC yet. Install Minecraft: Java Edition, open its launcher once, then click Try again.", "Khôra es un servidor de Minecraft: Java Edition en un planeta cúbico. Esta aplicación prepara tu juego.\n\nAún no se ha encontrado Minecraft en este PC. Instala Minecraft: Java Edition, abre su launcher una vez y haz clic en Reintentar.", "Khôra ist ein Minecraft: Java Edition-Server auf einem würfelförmigen Planeten. Diese App bereitet dein Spiel darauf vor.\n\nMinecraft wurde auf diesem PC noch nicht gefunden. Installiere Minecraft: Java Edition, öffne den Launcher einmal und klicke dann auf Erneut versuchen.", "Khôra é um servidor de Minecraft: Java Edition em um planeta cúbico. Este aplicativo prepara o seu jogo.\n\nO Minecraft ainda não foi encontrado neste PC. Instale o Minecraft: Java Edition, abra o launcher uma vez e clique em Tentar de novo.", "Khôra — сервер Minecraft: Java Edition на планете-кубе. Это приложение готовит к нему твою игру.\n\nMinecraft на этом ПК пока не найден. Установи Minecraft: Java Edition, открой его лаунчер один раз и нажми «Повторить».", "Khôra 是一个位于立方体星球上的 Minecraft: Java Edition 服务器。本应用会为你准备好游戏。\n\n尚未在此电脑上找到 Minecraft。请安装 Minecraft: Java Edition，打开一次启动器，然后点击“重试”。", "Khôra घन के आकार के ग्रह पर बना Minecraft: Java Edition सर्वर है। यह ऐप उसके लिए तुम्हारा गेम तैयार करता है।\n\nइस PC पर अभी Minecraft नहीं मिला। Minecraft: Java Edition इंस्टॉल करो, उसका लॉन्चर एक बार खोलो, फिर “दोबारा कोशिश करो” दबाओ।", "Khôra خادم Minecraft: Java Edition على كوكب مكعّب. يجهّز هذا التطبيق لعبتك له.\n\nلم يُعثر على Minecraft على هذا الحاسوب بعد. ثبّت Minecraft: Java Edition وافتح مشغّله مرة واحدة، ثم انقر على «إعادة المحاولة».", "Khôra adalah server Minecraft: Java Edition di planet berbentuk kubus. Aplikasi ini menyiapkan game kamu.\n\nMinecraft belum ditemukan di PC ini. Pasang Minecraft: Java Edition, buka launcher-nya sekali, lalu klik Coba lagi." } },
+            { "w_open", new string[] { "Minecraft est installé, mais son launcher n'a jamais été ouvert sur ce PC.\n\nOuvre-le une fois, connecte-toi, puis reviens ici et clique sur Réessayer.", "Minecraft is installed, but its launcher has never been opened on this PC.\n\nOpen it once, sign in, then come back here and click Try again.", "Minecraft está instalado, pero su launcher nunca se ha abierto en este PC.\n\nÁbrelo una vez, inicia sesión, vuelve aquí y haz clic en Reintentar.", "Minecraft ist installiert, aber der Launcher wurde auf diesem PC noch nie geöffnet.\n\nÖffne ihn einmal, melde dich an, komm dann zurück und klicke auf Erneut versuchen.", "O Minecraft está instalado, mas o launcher nunca foi aberto neste PC.\n\nAbra-o uma vez, entre na sua conta, volte aqui e clique em Tentar de novo.", "Minecraft установлен, но его лаунчер на этом ПК ещё не открывали.\n\nОткрой его один раз, войди в аккаунт, затем вернись сюда и нажми «Повторить».", "Minecraft 已安装，但此电脑上从未打开过它的启动器。\n\n请打开一次并登录，然后回到这里点击“重试”。", "Minecraft इंस्टॉल है, लेकिन इस PC पर उसका लॉन्चर कभी नहीं खोला गया।\n\nउसे एक बार खोलो, लॉग इन करो, फिर यहाँ लौटकर “दोबारा कोशिश करो” दबाओ।", "Minecraft مثبَّت، لكن مشغّله لم يُفتح قط على هذا الحاسوب.\n\nافتحه مرة واحدة وسجّل الدخول، ثم عد إلى هنا وانقر على «إعادة المحاولة».", "Minecraft sudah terpasang, tetapi launcher-nya belum pernah dibuka di PC ini.\n\nBuka sekali, masuk ke akunmu, lalu kembali ke sini dan klik Coba lagi." } },
+            { "b_site", new string[] { "Site de Minecraft", "Minecraft website", "Sitio de Minecraft", "Minecraft-Website", "Site do Minecraft", "Сайт Minecraft", "Minecraft 官网", "Minecraft की साइट", "موقع Minecraft", "Situs Minecraft" } },
+            { "b_open", new string[] { "Ouvrir Minecraft", "Open Minecraft", "Abrir Minecraft", "Minecraft öffnen", "Abrir o Minecraft", "Открыть Minecraft", "打开 Minecraft", "Minecraft खोलो", "فتح Minecraft", "Buka Minecraft" } },
+            { "b_retry", new string[] { "Réessayer", "Try again", "Reintentar", "Erneut versuchen", "Tentar de novo", "Повторить", "重试", "दोबारा कोशिश करो", "إعادة المحاولة", "Coba lagi" } },
+            { "remove", new string[] { "Retirer Khôra de ce PC", "Remove Khôra from this PC", "Quitar Khôra de este PC", "Khôra von diesem PC entfernen", "Remover o Khôra deste PC", "Удалить Khôra с этого ПК", "从此电脑移除 Khôra", "इस PC से Khôra हटाओ", "إزالة Khôra من هذا الحاسوب", "Hapus Khôra dari PC ini" } },
+            { "r_title", new string[] { "Retirer Khôra ?", "Remove Khôra?", "¿Quitar Khôra?", "Khôra entfernen?", "Remover o Khôra?", "Удалить Khôra?", "移除 Khôra？", "Khôra हटाना है?", "إزالة Khôra؟", "Hapus Khôra?" } },
+            { "r_text", new string[] { "Le dossier du jeu Khôra part à la Corbeille, avec tes captures d'écran et tes réglages :\n{0}\n\nL'installation « Khôra » est retirée du launcher Minecraft. Tes autres installations et tes mondes ne sont pas touchés.", "The Khôra game folder goes to the Recycle Bin, with your screenshots and settings:\n{0}\n\nThe “Khôra” installation is removed from the Minecraft Launcher. Your other installations and worlds are not touched.", "La carpeta del juego Khôra va a la Papelera, con tus capturas y ajustes:\n{0}\n\nLa instalación «Khôra» se quita del launcher de Minecraft. Tus otras instalaciones y mundos no se tocan.", "Der Khôra-Spielordner kommt in den Papierkorb, mit deinen Screenshots und Einstellungen:\n{0}\n\nDie Installation „Khôra“ wird aus dem Minecraft Launcher entfernt. Deine anderen Installationen und Welten bleiben unberührt.", "A pasta do jogo Khôra vai para a Lixeira, com suas capturas de tela e configurações:\n{0}\n\nA instalação “Khôra” é removida do launcher do Minecraft. Suas outras instalações e mundos não são afetados.", "Папка игры Khôra отправится в корзину вместе со снимками экрана и настройками:\n{0}\n\nУстановка «Khôra» будет удалена из лаунчера Minecraft. Другие установки и миры не затрагиваются.", "Khôra 游戏文件夹将移至回收站，其中包括你的截图和设置：\n{0}\n\n“Khôra”安装配置将从 Minecraft 启动器中移除。你的其他安装配置和世界不受影响。", "Khôra का गेम फ़ोल्डर तुम्हारे स्क्रीनशॉट और सेटिंग्स के साथ रीसायकल बिन में जाएगा:\n{0}\n\n“Khôra” इंस्टॉलेशन Minecraft लॉन्चर से हट जाएगा। तुम्हारे बाकी इंस्टॉलेशन और दुनियाएँ वैसी ही रहेंगी।", "ينتقل مجلد لعبة Khôra إلى سلة المحذوفات مع لقطات الشاشة والإعدادات:\n{0}\n\nيُزال تثبيت «Khôra» من مشغّل Minecraft. لا تتأثر تثبيتاتك وعوالمك الأخرى.", "Folder game Khôra dipindahkan ke Recycle Bin, beserta tangkapan layar dan pengaturanmu:\n{0}\n\nInstalasi “Khôra” dihapus dari launcher Minecraft. Instalasi dan dunia lainmu tidak diubah." } },
+            { "b_remove", new string[] { "Retirer", "Remove", "Quitar", "Entfernen", "Remover", "Удалить", "移除", "हटाओ", "إزالة", "Hapus" } },
+            { "b_cancel", new string[] { "Annuler", "Cancel", "Cancelar", "Abbrechen", "Cancelar", "Отмена", "取消", "रद्द करो", "إلغاء", "Batal" } },
+            { "d_title", new string[] { "Khôra est retiré", "Khôra has been removed", "Khôra se ha quitado", "Khôra wurde entfernt", "O Khôra foi removido", "Khôra удалён", "Khôra 已移除", "Khôra हटा दिया गया", "أُزيل Khôra", "Khôra sudah dihapus" } },
+            { "d_text", new string[] { "Pour finir, désinstalle l'application dans les Paramètres de Windows, rubrique Applications.\n\nSi tu relances l'application, Khôra se réinstalle.", "To finish, uninstall the app in Windows Settings, under Apps.\n\nIf you start the app again, Khôra is installed again.", "Para terminar, desinstala la aplicación en Configuración de Windows, sección Aplicaciones.\n\nSi vuelves a abrir la aplicación, Khôra se instala de nuevo.", "Deinstalliere zum Schluss die App in den Windows-Einstellungen unter Apps.\n\nWenn du die App erneut startest, wird Khôra wieder installiert.", "Para terminar, desinstale o aplicativo nas Configurações do Windows, em Aplicativos.\n\nSe você abrir o aplicativo de novo, o Khôra será reinstalado.", "В завершение удали приложение в параметрах Windows, раздел «Приложения».\n\nЕсли снова запустить приложение, Khôra установится заново.", "最后，请在 Windows 设置的“应用”中卸载本应用。\n\n如果再次启动本应用，Khôra 会重新安装。", "आख़िर में Windows सेटिंग्स के ऐप्स भाग से यह ऐप अनइंस्टॉल करो।\n\nऐप दोबारा चलाने पर Khôra फिर से इंस्टॉल हो जाएगा।", "للانتهاء، ألغِ تثبيت التطبيق من إعدادات Windows ضمن «التطبيقات».\n\nإذا شغّلت التطبيق مرة أخرى فسيُثبَّت Khôra من جديد.", "Terakhir, hapus instalan aplikasi ini di Pengaturan Windows, bagian Aplikasi.\n\nJika aplikasi dijalankan lagi, Khôra akan terpasang kembali." } },
+            { "f_title", new string[] { "Khôra n'a pas pu être retiré", "Khôra could not be removed", "No se pudo quitar Khôra", "Khôra konnte nicht entfernt werden", "Não foi possível remover o Khôra", "Не удалось удалить Khôra", "无法移除 Khôra", "Khôra हटाया नहीं जा सका", "تعذّرت إزالة Khôra", "Khôra tidak bisa dihapus" } },
+            { "f_text", new string[] { "Ferme Minecraft et son launcher, puis réessaie.\n\n{0}", "Close Minecraft and its launcher, then try again.\n\n{0}", "Cierra Minecraft y su launcher, e inténtalo de nuevo.\n\n{0}", "Schließe Minecraft und den Launcher und versuche es erneut.\n\n{0}", "Feche o Minecraft e o launcher e tente de novo.\n\n{0}", "Закрой Minecraft и его лаунчер и попробуй снова.\n\n{0}", "请关闭 Minecraft 及其启动器，然后重试。\n\n{0}", "Minecraft और उसका लॉन्चर बंद करो, फिर कोशिश करो।\n\n{0}", "أغلق Minecraft ومشغّله ثم حاول مرة أخرى.\n\n{0}", "Tutup Minecraft dan launcher-nya, lalu coba lagi.\n\n{0}" } },
+            { "unofficial", new string[] { "Produit non officiel, sans lien avec Mojang ni Microsoft", "Unofficial product, not associated with Mojang or Microsoft", "Producto no oficial, sin relación con Mojang ni Microsoft", "Inoffizielles Produkt, nicht mit Mojang oder Microsoft verbunden", "Produto não oficial, sem ligação com a Mojang ou a Microsoft", "Неофициальный продукт, не связан с Mojang и Microsoft", "非官方产品，与 Mojang 和 Microsoft 无关", "अनौपचारिक उत्पाद, Mojang या Microsoft से संबद्ध नहीं", "منتج غير رسمي، لا علاقة له بـ Mojang أو Microsoft", "Produk tidak resmi, tidak terkait dengan Mojang atau Microsoft" } },
+            { "l_rules", new string[] { "Règlement", "Rules", "Reglas", "Regeln", "Regras", "Правила", "规则", "नियम", "القواعد", "Aturan" } },
+            { "l_terms", new string[] { "Conditions", "Terms", "Condiciones", "Bedingungen", "Condições", "Условия", "条款", "शर्तें", "الشروط", "Ketentuan" } },
+            { "b_close", new string[] { "Fermer", "Close", "Cerrar", "Schließen", "Fechar", "Закрыть", "关闭", "बंद करो", "إغلاق", "Tutup" } },
+#endif
             { "play", new string[] { "JOUER", "PLAY", "JUGAR", "SPIELEN", "JOGAR", "ИГРАТЬ", "开始游戏", "खेलें", "العب", "MAIN" } },
             { "choose", new string[] { "Choisis ta langue", "Choose your language", "Elige tu idioma", "Wähle deine Sprache", "Escolha seu idioma",
                 "Выбери язык", "选择你的语言", "अपनी भाषा चुनो", "اختر لغتك", "Pilih bahasamu" } },
@@ -636,7 +687,10 @@ namespace Khora
             if (Film != null) Film(Str(manifest, "filmSha256", ""));
             Program.Log("Paquet " + Pack + (Refused ? " (mise à jour refusée, jeu installé gardé)" : Offline ? " (hors ligne)" : ""));
 
+#if !STORE
+            // (La variante du Microsoft Store ne se remplace jamais elle-même : c'est le Store qui la met à jour.)
             if (!Offline) SelfUpdate(Obj(manifest.ContainsKey("launcher") ? manifest["launcher"] : null));
+#endif
             if (!Directory.Exists(Program.McDir)) throw new Exception(Tr.Key("no_official"));
             // (La description de Fabric est reçue et vérifiée avant qu'un seul fichier du jeu soit remplacé : si elle
             // manque ou ne correspond pas, le paquet d'avant reste entier.)
@@ -665,6 +719,7 @@ namespace Khora
             Status(Tr.Key(Refused ? "bad_signature_play" : Offline ? "offline" : "uptodate"));
         }
 
+#if !STORE
         void SelfUpdate(Dictionary<string, object> launcher)
         {
             if (launcher == null) return;
@@ -700,6 +755,7 @@ namespace Khora
             Process.Start(exe);
             throw new RestartException();
         }
+#endif
 
         void SyncFiles(Dictionary<string, object> manifest)
         {
@@ -1064,6 +1120,10 @@ namespace Khora
             }
             string own = Path.Combine(ClassicDir, "Minecraft.exe");
             if (File.Exists(own) && SignedByMojang(own)) return own;
+#if STORE
+            // (Variante du Microsoft Store : elle n'installe le logiciel de personne d'autre, règle 10.2.3 du Store.)
+            return null;
+#else
             try
             {
                 Directory.CreateDirectory(ClassicDir);
@@ -1087,7 +1147,75 @@ namespace Khora
                 Program.Log("Launcher Minecraft classique : " + e.Message);
                 return null;
             }
+#endif
         }
+
+#if STORE
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern int GetPackagesByPackageFamily(string family, ref uint count, IntPtr names, ref uint length, IntPtr buffer);
+
+        /// Le launcher Minecraft du Microsoft Store est installé pour cet utilisateur.
+        public static bool StoreLauncherInstalled()
+        {
+            try
+            {
+                uint count = 0, length = 0;
+                GetPackagesByPackageFamily("Microsoft.4297127D64EC6_8wekyb3d8bbwe", ref count, IntPtr.Zero, ref length, IntPtr.Zero);
+                return count > 0;
+            }
+            catch (Exception e) { Program.Log("Launcher du Microsoft Store : " + e.Message); return false; }
+        }
+
+        public static bool ClassicInstalled() { return Program.GameDir != null && ClassicLauncher() != null; }
+
+        /// Retire tout ce que cette application a posé sur le PC. Le dossier du jeu va à la Corbeille (il contient les
+        /// captures du joueur) ; puis l'installation « Khôra » sort du launcher officiel, et la description de Fabric
+        /// avec elle si aucune autre installation ne s'en sert.
+        public static void RemoveAll()
+        {
+            string dir = Path.GetFullPath(Program.GameDir).TrimEnd('\\');
+            if (!string.Equals(Path.GetFileName(dir), "khora", StringComparison.OrdinalIgnoreCase)) throw new Exception(dir);
+            if (LauncherRunning()) throw new Exception("Minecraft Launcher");
+            Program.CloseLog();
+            if (Directory.Exists(dir))
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(dir, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
+                if (Directory.Exists(dir)) throw new Exception(dir);
+            }
+            List<string> versions = new List<string>(), used = new List<string>();
+            foreach (string name in new string[] { "launcher_profiles.json", "launcher_profiles_microsoft_store.json" })
+            {
+                string file = Path.Combine(Program.McDir, name);
+                if (!File.Exists(file)) continue;
+                Dictionary<string, object> root = Obj(Json.DeserializeObject(File.ReadAllText(file, Encoding.UTF8)));
+                Dictionary<string, object> profiles = root == null ? null : Obj(root.ContainsKey("profiles") ? root["profiles"] : null);
+                if (profiles == null) continue;
+                if (profiles.ContainsKey("khora"))
+                {
+                    versions.Add(Str(Obj(profiles["khora"]), "lastVersionId", ""));
+                    profiles.Remove("khora");
+                    string next = file + ".khora-nouveau";
+                    File.WriteAllText(next, Json.Serialize(root), new UTF8Encoding(false));
+                    File.Replace(next, file, null);
+                }
+                foreach (object other in profiles.Values) if (Obj(other) != null) used.Add(Str(Obj(other), "lastVersionId", ""));
+            }
+            // (La copie faite avant la première écriture de Khôra dans ce fichier : elle ne sert plus à rien.)
+            foreach (string name in new string[] { "launcher_profiles.json", "launcher_profiles_microsoft_store.json" })
+            {
+                string backup = Path.Combine(Program.McDir, name + ".avant-khora");
+                try { if (File.Exists(backup)) File.Delete(backup); }
+                catch (Exception e) { Program.Log(backup + " : " + e.Message); }
+            }
+            foreach (string version in versions)
+            {
+                if (!version.StartsWith("fabric-loader-") || version.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || used.Contains(version)) continue;
+                string folder = Path.Combine(Path.Combine(Program.McDir, "versions"), version);
+                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            }
+        }
+#endif
 
         static bool WaitForLauncher(int seconds)
         {
@@ -1114,7 +1242,12 @@ namespace Khora
             bool store = File.Exists(@"C:\XboxGames\Minecraft Launcher\Content\Minecraft.exe");
             string flag = Path.Combine(ClassicDir, "utiliser.txt");
             bool firstTime = false;
+#if STORE
+            // (Sans ce launcher sur le PC, Windows ouvrirait le dossier « Documents » à sa place.)
+            if (StoreLauncherInstalled() && (!File.Exists(flag) || !ClassicInstalled()))
+#else
             if (!File.Exists(flag))
+#endif
             {
                 try
                 {
@@ -1288,6 +1421,12 @@ namespace Khora
         /// The one setting of the window, under the bar: which official launcher is opened (a click changes it).
         static readonly Rectangle McBox = new Rectangle(40, H - 40, W - 300, 20);
         bool classic = Updater.Classic, overMc;
+#if STORE
+        // (Le choix n'a de sens que si les deux launchers officiels sont sur le PC.)
+        readonly bool McShown = Updater.StoreLauncherInstalled() && Updater.ClassicInstalled();
+#else
+        const bool McShown = true;
+#endif
         static readonly Rectangle LangBox = new Rectangle(W - 46 - 10 - 92, 12, 92, 26);
         /// The choice: ten buttons, two by two, in a panel over everything.
         static readonly RectangleF Panel = new RectangleF(W / 2 - 230, H / 2 - 168, 460, 336);
@@ -1295,6 +1434,146 @@ namespace Khora
         {
             return new Rectangle(W / 2 - 205 + n % 2 * 215, (int) Panel.Y + 74 + n / 2 * 50, 195, 40);
         }
+#if STORE
+        /// Le panneau de la variante Store : 0 aucun, 1 Minecraft absent, 2 launcher jamais ouvert, 3 retirer ?, 4 retiré, 5 échec.
+        int box;
+        bool overRemove;
+        /// Les deux liens du bas (règlement, conditions), placés au dessin ; -1 aucun survolé.
+        RectangleF[] footLinks = new RectangleF[0];
+        int overFoot = -1;
+        static readonly string[] FootPages = { "https://playkhora.com/reglement/", "https://playkhora.com/conditions/" };
+        int FootAt(Point at)
+        {
+            if (box != 0 || asking) return -1;
+            for (int n = 0; n < footLinks.Length; n++) if (footLinks[n].Contains(at)) return n;
+            return -1;
+        }
+        int overBox = -1;
+        string boxError = "";
+        static readonly Rectangle RemoveBox = new Rectangle(W - 256, H - 34, 236, 20);
+        static readonly RectangleF BoxPanel = new RectangleF(W / 2 - 270, 72, 540, 316);
+        static readonly string[] BoxTitle = { "", "w_title", "w_title", "r_title", "d_title", "f_title" }, BoxText = { "", "w_text", "w_open", "r_text", "d_text", "f_text" };
+        static readonly string[][] BoxButtons = { new string[0], new string[] { "b_site", "b_retry" }, new string[] { "b_open", "b_retry" },
+            new string[] { "b_cancel", "b_remove" }, new string[] { "b_close" }, new string[] { "b_close" } };
+
+        static RectangleF BoxButton(int n, int of)
+        {
+            float wide = 220, gap = 16, all = of * wide + (of - 1) * gap;
+            return new RectangleF(BoxPanel.X + (BoxPanel.Width - all) / 2 + n * (wide + gap), BoxPanel.Bottom - 64, wide, 42);
+        }
+
+        int BoxAt(Point at)
+        {
+            for (int n = 0; n < BoxButtons[box].Length; n++) if (BoxButton(n, BoxButtons[box].Length).Contains(at)) return n;
+            return -1;
+        }
+
+        bool CanRemove { get { return (ready || failed) && box == 0 && !asking; } }
+
+        public void BoxForShot(int n) { box = n; ready = n == 0; status = ""; asking = closable = false; boxError = @"C:\Users\Joueur\Khora"; }
+
+        void BoxClick(string what)
+        {
+            Invalidate();
+            if (what == "b_site") OpenPage("https://www.minecraft.net/download");
+            else if (what == "b_open") { Thread t = new Thread(delegate() { Updater.OpenOfficialLauncher(); }); t.IsBackground = true; t.Start(); }
+            else if (what == "b_retry")
+            {
+                box = 0; failed = ready = false; progress = 0; status = "";
+                Thread t = new Thread(Work); t.IsBackground = true; t.Start();
+            }
+            else if (what == "b_cancel") box = 0;
+            else if (what == "b_close") { if (box == 4) Close(); else box = 0; }
+            else if (what == "b_remove")
+            {
+                ready = false;
+                try
+                {
+                    if (film != null) { CloseFilm(); film = null; noFilm = true; }
+                    Updater.RemoveAll();
+                    box = 4;
+                }
+                catch (Exception e) { boxError = e.Message; failed = true; box = 5; }
+            }
+        }
+
+        static void OpenPage(string address)
+        {
+            try { Process.Start(address); }
+            catch (Exception e) { Program.Log(address + " : " + e.Message); }
+        }
+
+        /// En bas à gauche : « produit non officiel » puis les liens du règlement et des conditions (règles 10.1.3 et 11.12 du Store).
+        void PaintFoot(Graphics g)
+        {
+            string head = Tr.T("unofficial"), rules = Tr.T("l_rules"), terms = Tr.T("l_terms"), dot = "   ·   ";
+            string line = head + dot + rules + dot + terms;
+            int at1 = head.Length + dot.Length, at2 = at1 + rules.Length + dot.Length;
+            RectangleF area = new RectangleF(40, H - 34, 486, 20);
+            using (StringFormat side = new StringFormat(StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces | (Tr.Rtl ? StringFormatFlags.DirectionRightToLeft : 0)))
+            using (Font plain = new Font(Tr.Family(Tr.Lang, false), 8f))
+            using (SolidBrush dim = new SolidBrush(Color.FromArgb(130, 226, 230, 238)))
+            using (SolidBrush lit = new SolidBrush(Color.FromArgb(240, 226, 230, 238)))
+            {
+                side.SetMeasurableCharacterRanges(new CharacterRange[] { new CharacterRange(at1, rules.Length), new CharacterRange(at2, terms.Length) });
+                Region[] spots = g.MeasureCharacterRanges(line, plain, area, side);
+                RectangleF[] links = new RectangleF[spots.Length];
+                for (int n = 0; n < spots.Length; n++) { links[n] = spots[n].GetBounds(g); links[n].Inflate(3, 3); spots[n].Dispose(); }
+                footLinks = links;
+                g.DrawString(line, plain, dim, area, side);
+                // (Le lien survolé : redessiné plus clair, et souligné.)
+                if (overFoot >= 0 && overFoot < links.Length)
+                {
+                    RectangleF r = links[overFoot];
+                    g.SetClip(r);
+                    g.DrawString(line, plain, lit, area, side);
+                    g.ResetClip();
+                    using (Pen pen = new Pen(Color.FromArgb(200, 226, 230, 238))) g.DrawLine(pen, r.Left + 3, r.Bottom - 3, r.Right - 3, r.Bottom - 3);
+                }
+            }
+        }
+
+        void PaintBox(Graphics g)
+        {
+            if (CanRemove)
+                using (Font note = new Font(Tr.Family(Tr.Lang, false), 8.5f, overRemove ? FontStyle.Underline : FontStyle.Regular))
+                using (SolidBrush dim = new SolidBrush(Color.FromArgb(overRemove ? 235 : 150, 226, 230, 238)))
+                using (StringFormat middle = new StringFormat(Tr.Rtl ? StringFormatFlags.DirectionRightToLeft : 0) { Alignment = StringAlignment.Center })
+                    g.DrawString(Tr.T("remove"), note, dim, RemoveBox, middle);
+            if (box == 0 && !asking) PaintFoot(g);
+            if (box == 0) return;
+            using (SolidBrush veil = new SolidBrush(Color.FromArgb(190, Ink))) g.FillRectangle(veil, 0, 0, W, H);
+            using (System.Drawing.Drawing2D.GraphicsPath path = Rounded(BoxPanel, 14f))
+            using (SolidBrush back = new SolidBrush(Color.FromArgb(248, 16, 19, 27)))
+            using (Pen rim = new Pen(Color.FromArgb(120, Gold))) { g.FillPath(back, path); g.DrawPath(rim, path); }
+            StringFormatFlags way = Tr.Rtl ? StringFormatFlags.DirectionRightToLeft : 0;
+            using (StringFormat side = new StringFormat(way))
+            using (SolidBrush white = new SolidBrush(Color.FromArgb(244, 246, 250)))
+            using (Font big = new Font(Tr.Family(Tr.Lang, true), 16f))
+            using (Font plain = new Font(Tr.Family(Tr.Lang, false), 10.5f))
+            {
+                g.DrawString(Tr.T(BoxTitle[box]), big, white, new RectangleF(BoxPanel.X + 32, BoxPanel.Y + 24, BoxPanel.Width - 64, 36), side);
+                using (SolidBrush soft = new SolidBrush(Color.FromArgb(206, 212, 224)))
+                    g.DrawString(box == 3 ? Tr.T(BoxText[box], Program.GameDir) : box == 5 ? Tr.T(BoxText[box], boxError) : Tr.T(BoxText[box]), plain, soft,
+                        new RectangleF(BoxPanel.X + 32, BoxPanel.Y + 70, BoxPanel.Width - 64, BoxPanel.Height - 142), side);
+            }
+            string[] names = BoxButtons[box];
+            for (int n = 0; n < names.Length; n++)
+            {
+                RectangleF b = BoxButton(n, names.Length);
+                // (Le bouton mis en avant : le premier ; pour retirer, c'est « Annuler ».)
+                bool main = n == 0, over = n == overBox;
+                using (System.Drawing.Drawing2D.GraphicsPath path = Rounded(b, 10f))
+                using (System.Drawing.Drawing2D.LinearGradientBrush fill = new System.Drawing.Drawing2D.LinearGradientBrush(b, Gold, Ember, 90f))
+                using (SolidBrush dim = new SolidBrush(Color.FromArgb(over ? 80 : 44, 255, 255, 255)))
+                using (Pen rim = new Pen(Color.FromArgb(over ? 255 : 0, 255, 255, 255), 1.4f)) { g.FillPath(main ? (Brush) fill : dim, path); g.DrawPath(rim, path); }
+                using (Font bold = new Font(Tr.Family(Tr.Lang, false), 11f, FontStyle.Bold))
+                using (SolidBrush ink = new SolidBrush(main ? Color.FromArgb(34, 22, 4) : Color.FromArgb(240, 255, 255, 255)))
+                using (StringFormat centre = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    g.DrawString(Tr.T(names[n]), bold, ink, b, centre);
+            }
+        }
+#endif
         string lang;
         /// Asking: the choice is shown ; closable: opened from its button (a click beside it or Esc closes it).
         bool asking, closable, overLang;
@@ -1391,6 +1670,9 @@ namespace Khora
             {
                 if (e.KeyCode == Keys.Escape && asking && closable) { asking = closable = false; Invalidate(); }
                 else if (e.KeyCode == Keys.Escape) Close();
+                #if STORE
+                if (box > 0) return;
+#endif
                 if (e.KeyCode == Keys.Enter && ready && !asking) Play();
             };
             if (preview == 0) Shown += delegate
@@ -1514,7 +1796,19 @@ namespace Khora
             int ask = -1;
             for (int n = 0; n < Tr.Codes.Length && asking; n++) if (Ask(n).Contains(e.Location)) ask = n;
             bool pill = !asking && LangBox.Contains(e.Location);
-            bool mc = !asking && McBox.Contains(e.Location);
+            bool mc = !asking && McShown && McBox.Contains(e.Location);
+#if STORE
+            int hit = box > 0 && !asking ? BoxAt(e.Location) : -1;
+            bool remove = CanRemove && RemoveBox.Contains(e.Location);
+            int foot = FootAt(e.Location);
+            if (box > 0) play = mc = false;
+            if (hit != overBox || remove != overRemove || foot != overFoot)
+            {
+                overBox = hit; overRemove = remove; overFoot = foot;
+                Cursor = hit >= 0 || remove || foot >= 0 ? Cursors.Hand : Cursors.Default;
+                Invalidate();
+            }
+#endif
             if (play != overPlay || close != overClose || ask != overAsk || pill != overLang || mc != overMc)
             {
                 overMc = mc;
@@ -1536,6 +1830,17 @@ namespace Khora
                 if (closable && !Panel.Contains(e.Location)) { asking = closable = false; Invalidate(); }
                 return;
             }
+#if STORE
+            if (box > 0 && !LangBox.Contains(e.Location))
+            {
+                int hit = BoxAt(e.Location);
+                if (hit >= 0) BoxClick(BoxButtons[box][hit]);
+                return;
+            }
+            if (CanRemove && RemoveBox.Contains(e.Location)) { box = 3; overRemove = false; Invalidate(); return; }
+            int page = FootAt(e.Location);
+            if (page >= 0) { OpenPage(FootPages[page]); return; }
+#endif
             if (LangBox.Contains(e.Location))
             {
                 asking = closable = true;
@@ -1543,7 +1848,7 @@ namespace Khora
                 Invalidate();
                 return;
             }
-            if (McBox.Contains(e.Location))
+            if (McBox.Contains(e.Location) && McShown)
             {
                 try { Updater.Classic = !classic; }
                 catch (Exception error) { Program.Log("Choix du launcher Minecraft : " + error.Message); }
@@ -1665,6 +1970,7 @@ namespace Khora
                     float tall = Math.Max(44f, g.MeasureString(message, plain, new SizeF(W - 300, 400), way).Height + 2f);
                     g.DrawString(message, plain, ink, new RectangleF(40, H - 60 - tall, W - 300, tall), way);
                 }
+            if (McShown)
             using (Font note = new Font(Tr.Family(Tr.Lang, false), 8.5f))
             using (SolidBrush dim = new SolidBrush(Color.FromArgb(overMc ? 235 : 140, 226, 230, 238)))
             using (StringFormat side = new StringFormat(Tr.Rtl ? StringFormatFlags.DirectionRightToLeft : 0))
@@ -1730,6 +2036,9 @@ namespace Khora
                 }
             }
 
+#if STORE
+            PaintBox(g);
+#endif
             // Close.
             if (overClose)
                 using (SolidBrush red = new SolidBrush(Color.FromArgb(200, 214, 64, 54)))
@@ -1864,6 +2173,13 @@ namespace Khora
                 string message = e.Message;
                 Ui(delegate
                 {
+#if STORE
+                    if (!Directory.Exists(Program.McDir))
+                    {
+                        box = Updater.StoreLauncherInstalled() || Updater.ClassicInstalled() ? 2 : 1;
+                        message = "";
+                    }
+#endif
                     failed = true;
                     status = message;
                 });
