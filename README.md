@@ -6,6 +6,8 @@ Le launcher de [Khôra](https://playkhora.com), un serveur Minecraft Java sur un
 
 **Ne télécharge le launcher que sur [playkhora.com](https://playkhora.com/#jouer) ou dans les [Releases de ce dépôt](https://github.com/playkhora/khora-launcher/releases).** Personne de l'équipe n'envoie de fichier en message privé.
 
+**Sans .exe :** le modpack gratuit **Khora Server Pack** installe Khôra en un clic avec l'[application CurseForge](https://www.curseforge.com/minecraft/modpacks/khora-server-pack) ou dans Prism. C'est le plus simple pour rejoindre le serveur.
+
 ## Ce qu'il fait
 
 1. Il lit sur `play.playkhora.com` (https) la liste des fichiers de la version en cours. Cette liste est signée : le launcher vérifie la signature avec les deux clés publiques de [`keys/public_keys.txt`](keys/public_keys.txt) et refuse une liste qui ne l'est pas.
@@ -72,6 +74,8 @@ Voir [SECURITY.md](SECURITY.md), ou contact@playkhora.com. Pour l'aide au jeu : 
 The launcher of [Khôra](https://playkhora.com), a Minecraft Java server on a cube planet. It is a small Windows program that installs the game and then opens the official Minecraft launcher. This repository holds all of its code.
 
 **Only download the launcher from [playkhora.com](https://playkhora.com/#jouer) or from the [Releases of this repository](https://github.com/playkhora/khora-launcher/releases).** Nobody on the team sends files by direct message.
+
+**No .exe needed:** the free **Khora Server Pack** modpack installs Khôra in one click with the [CurseForge app](https://www.curseforge.com/minecraft/modpacks/khora-server-pack) or in Prism. It is the simplest way to join the server.
 
 ## What it does
 
